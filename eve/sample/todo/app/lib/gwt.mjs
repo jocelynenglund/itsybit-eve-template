@@ -45,11 +45,18 @@ function specFile() {
   return "";
 }
 
+// A field that is undefined counts as not there: saving an event drops it anyway.
+function there(v) {
+  if (Array.isArray(v)) return v.map(there);
+  if (v === null || typeof v !== "object" || Object.getPrototypeOf(v) !== Object.prototype) return v;
+  return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, there(x)]));
+}
+
 function matchesEvents(actual, expected) {
   assert.ok(Array.isArray(actual), "decide returned no events");
   assert.deepEqual(actual.map(e => e.type), expected.map(e => e.type), "event types differ");
   expected.forEach((e, i) => {
-    if (e.data !== undefined) assert.deepEqual(actual[i].data, e.data, `data of ${e.type} differs`);
+    if (e.data !== undefined) assert.deepEqual(there(actual[i].data), there(e.data), `data of ${e.type} differs`);
   });
 }
 
@@ -101,7 +108,7 @@ export function view(name, project, { chapter } = {}) {
         given(events = []) { given = events; return step; },
         shows(expected) {
           register({ chapter, slice: name, title, given, when: name, then: { view: name, value: expected } }, () => {
-            assert.deepEqual(project(given), expected);
+            assert.deepEqual(there(project(given)), there(expected));
           });
         }
       };
